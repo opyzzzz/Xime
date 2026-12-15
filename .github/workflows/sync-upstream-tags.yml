@@ -110,6 +110,9 @@ jobs:
           for row in rows:
               ref_sha, ref = row.split("\t", 1)
               tag = ref.removeprefix("refs/tags/")
+              # Alpha tags are intentionally excluded from fork tag sync.
+              if re.search(r"-alpha(?:[.-]|$)", tag, re.IGNORECASE):
+                  continue
               key = version_key(tag)
               if key is None or key < baseline:
                   continue
