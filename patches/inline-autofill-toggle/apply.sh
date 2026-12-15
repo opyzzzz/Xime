@@ -102,15 +102,44 @@ contents["ui"] = insert_once(
     "Settings UI state",
 )
 
-ui_control_anchor = '''            item {
-                SettingCard(
-                    title = tr(R.string.s_bujushichang),
-                    onClick = onNavigateToMarket,
+# Anchor the toggle to the stable "实体键盘检测" setting, not the trailing market card.
+# Upstream v3.6.0-alpha.1 uses SettingsToggleItem; newer main uses SettingCard.
+new_ui_anchor = '''                    title = tr(R.string.s_shitijianpanjiance),
+                    subtitle = tr(R.string.s_guanbihoubujianceshitijianpan_6aaf1),
+                    onClick = {
+                        val enabled = !hardwareKeyboardDetection
+                        hardwareKeyboardDetection = enabled
+                        SettingsPreferences.setHardwareKeyboardDetectionEnabled(context, enabled)
+                    },
+                    trailing = {
+                        SettingSwitch(
+                            checked = hardwareKeyboardDetection,
+                            onCheckedChange = { enabled ->
+                                hardwareKeyboardDetection = enabled
+                                SettingsPreferences.setHardwareKeyboardDetectionEnabled(
+                                    context, enabled
+                                )
+                            }
+                        )
+                    }
+                )
 '''
-contents["ui"] = insert_once(
-    contents["ui"],
-    ui_control_anchor,
-    '''            item {
+old_ui_anchor = '''                    SettingsToggleItem(
+                        icon = Icons.TwoTone.Keyboard,
+                        title = tr(R.string.s_shitijianpanjiance),
+                        subtitle = tr(R.string.s_guanbihoubujianceshitijianpan_6aaf1),
+                        checked = hardwareKeyboardDetection,
+                        onCheckedChange = { enabled ->
+                            hardwareKeyboardDetection = enabled
+                            SettingsPreferences.setHardwareKeyboardDetectionEnabled(context, enabled)
+                        }
+                    )
+'''
+if contents["ui"].count(new_ui_anchor) == 1:
+    contents["ui"] = insert_once(
+        contents["ui"],
+        new_ui_anchor,
+        '''            item {
                 // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
                 SettingCard(
                     title = "内联自动填充建议",
@@ -134,8 +163,34 @@ contents["ui"] = insert_once(
             }
 
 ''',
-    "Settings UI control",
-)
+        "Settings UI control after 实体键盘检测 (SettingCard)",
+    )
+elif contents["ui"].count(old_ui_anchor) == 1:
+    contents["ui"] = insert_once(
+        contents["ui"],
+        old_ui_anchor,
+        '''                    SectionDivider()
+                    // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+                    SettingsToggleItem(
+                        icon = Icons.TwoTone.Keyboard,
+                        title = "内联自动填充建议",
+                        subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                        checked = inlineAutofillSuggestionsEnabled,
+                        onCheckedChange = { enabled ->
+                            inlineAutofillSuggestionsEnabled = enabled
+                            SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
+                        }
+                    )
+                    // END INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+''',
+        "Settings UI control after 实体键盘检测 (SettingsToggleItem)",
+    )
+else:
+    raise SystemExit(
+        "Settings UI control：未能唯一识别“实体键盘检测”卡片；"
+        f"SettingCard={contents['ui'].count(new_ui_anchor)}, "
+        f"SettingsToggleItem={contents['ui'].count(old_ui_anchor)}"
+    )
 
 service_anchor = '''        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         if (inlineSuggestionManager == null) return null
