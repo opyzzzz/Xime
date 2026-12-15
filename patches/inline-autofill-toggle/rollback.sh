@@ -31,17 +31,18 @@ files = [
     root / "app/src/main/res/values-zh-rMO/strings.xml",
 ]
 source_pattern = re.compile(
-    r"^[ \\t]*// BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+)\\r?\\n"
+    r"^[ \t]*// BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+)\r?\n"
     r".*?"
-    r"^[ \\t]*// END \\1\\r?\\n?",
+    r"^[ \t]*// END \1\r?\n?",
     re.MULTILINE | re.DOTALL,
 )
 xml_pattern = re.compile(
-    r"^[ \\t]*<!-- BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+) -->\\r?\\n"
+    r"^[ \t]*<!-- BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+) -->\r?\n"
     r".*?"
-    r"^[ \\t]*<!-- END \\1 -->\\r?\\n?",
+    r"^[ \t]*<!-- END \1 -->\r?\n?",
     re.MULTILINE | re.DOTALL,
 )
+
 updated = []
 removed = 0
 for path in files:
