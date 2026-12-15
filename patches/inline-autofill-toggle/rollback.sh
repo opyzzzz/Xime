@@ -26,6 +26,9 @@ files = [
     root / "app/src/main/java/com/kingzcheung/xime/settings/SettingsPreferences.kt",
     root / "app/src/main/java/com/kingzcheung/xime/ui/settings/LayoutDisplaySettingsScreen.kt",
     root / "app/src/main/java/com/kingzcheung/xime/service/XimeInputMethodService.kt",
+    root / "app/src/main/res/values/strings.xml",
+    root / "app/src/main/res/values-zh-rHK/strings.xml",
+    root / "app/src/main/res/values-zh-rMO/strings.xml",
 ]
 pattern = re.compile(
     r"^[ \t]*// BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+)\r?\n"
@@ -46,10 +49,10 @@ for path in files:
 if removed == 0:
     print("未发现补丁标记，文件无需回滚。")
     raise SystemExit(0)
-if removed != 5:
-    raise SystemExit(f"只找到 {removed}/5 个补丁块；为避免不完整回滚，未写入文件。")
+if removed not in (5, 8):
+    raise SystemExit(f"只找到 {removed} 个补丁块（旧版应为 5，新版应为 8）；为避免不完整回滚，未写入文件。")
 
 for path, text in updated:
     path.write_text(text, encoding="utf-8", newline="")
-print("已移除全部 5 个补丁块。")
+print(f"已移除全部 {removed} 个补丁块。")
 PY
