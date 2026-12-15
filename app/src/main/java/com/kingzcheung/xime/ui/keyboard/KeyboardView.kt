@@ -118,6 +118,13 @@ fun KeyboardView(
      * 此处只覆盖没有经过按键回调链路的点击交互，宿主按按键振动同款语义实现。
      */
     onHapticFeedback: (() -> Unit)? = null,
+    /**
+     * 快捷发送表单高度（dp）：由服务层按可用空间算出（`KeyboardHostFit.fitOverlayPanelHeightDp`），
+     * 必须与实际撑高的容器高度一致，否则键盘被拉高/裁切。
+     */
+    quickSendFormHeightDp: Int = KeyboardHostFit.QUICK_SEND_FORM_HEIGHT_DP,
+    /** 工具面板高度上限（dp）：服务层按剩余空间算出，与容器撑高同一个值。 */
+    toolPanelMaxHeightDp: Int = Int.MAX_VALUE,
 ) {
     val isShifted by viewModel.isShifted.collectAsStateWithLifecycle()
     val keyboardState by viewModel.keyboardState.collectAsStateWithLifecycle()
@@ -233,18 +240,22 @@ fun KeyboardView(
     val kbKey = KeysConfigHelper.getKeyboardKeyConfig()
     val longToColor: (Long) -> androidx.compose.ui.graphics.Color = { if (it > 0xFFFFFF) androidx.compose.ui.graphics.Color(it) else androidx.compose.ui.graphics.Color(0xFF000000 or it) }
     val keyboardBgColor = KeyboardThemes.getKeyboardBackgroundColor(state.themeId, state.isDarkTheme)
-    val keyBgColor = KeyboardThemes.getKeyBgColorOverride(state.themeId, state.isDarkTheme)
+    // 键帽不透明度：用配置里已按深浅主题解析好的值（浮动键盘一律不透明）
+    val keyGlassAlpha = if (state.isFloatingMode) 1f else state.glassKeyAlpha
+    val boardGlassAlpha = if (state.isFloatingMode) 1f else state.glassAlpha
+    val keyBgColor = (KeyboardThemes.getKeyBgColorOverride(state.themeId, state.isDarkTheme)
         ?: if (state.isDarkTheme) longToColor(kbColors.keyBgColorDark)
-        else longToColor(kbColors.keyBgColor)
+        else longToColor(kbColors.keyBgColor)).let { tintKeyForGlass(it, keyGlassAlpha, boardGlassAlpha) }
     val keyTextColor = KeyboardThemes.getKeyTextColorOverride(state.themeId, state.isDarkTheme)
         ?: if (state.isDarkTheme) longToColor(kbColors.keyTextColorDark)
         else longToColor(kbColors.keyTextColor)
     val accentColor = KeyboardThemes.getAccentColor(state.themeId, state.isDarkTheme)
     val themeScheme = KeyboardThemes.getThemeById(state.themeId)
     val themeSpecialKeyColor = KeyboardThemes.getSpecialKeyColor(state.themeId, state.isDarkTheme)
-    val specialKeyBgColor = if (state.isDarkTheme) kbColors.specialKeyBgColorDark?.let { longToColor(it) }
+    val specialKeyBgColor = (if (state.isDarkTheme) kbColors.specialKeyBgColorDark?.let { longToColor(it) }
         ?: themeSpecialKeyColor
-        else kbColors.specialKeyBgColor?.let { longToColor(it) } ?: themeSpecialKeyColor
+        else kbColors.specialKeyBgColor?.let { longToColor(it) } ?: themeSpecialKeyColor)
+        .let { tintKeyForGlass(it, keyGlassAlpha, boardGlassAlpha) }
     val specialKeyTextColor = KeyboardThemes.getSpecialKeyTextColorForBackground(
         specialKeyBgColor, keyTextColor
     )
@@ -387,6 +398,7 @@ fun KeyboardView(
                     initialCode = state.quickSendEditingItemCode,
                     cardBgColor = keyBgColor,
                     editingItemId = state.quickSendEditingItemId,
+                    heightDp = quickSendFormHeightDp,
                     onClose = { text: String, code: String ->
                         android.util.Log.d("QuickSendForm", "onClose: textLen=${text.length}, editingId=${state.quickSendEditingItemId}, showForm=${state.showQuickSendForm}")
                         if (text.isNotBlank()) {
@@ -417,6 +429,7 @@ fun KeyboardView(
                     isLoading = state.toolPanelLoading,
                     initialText = state.toolPanelPrefillText,
                     controls = state.toolPanelUiNodes,
+                    maxHeightDp = toolPanelMaxHeightDp,
                     backgroundColor = Color.Transparent,
                     textColor = keyTextColor,
                     accentColor = accentColor,
@@ -471,6 +484,8 @@ fun KeyboardView(
                             ToolbarButton.QUICK_PHRASE -> ({ viewModel.showOverlay(OverlayRoute.Clipboard(1)) })
                             ToolbarButton.SYMBOL -> ({ viewModel.showOverlay(OverlayRoute.Symbol) })
                             ToolbarButton.SELECT_ALL -> ({ callbacks.onToolbarEditingAction?.invoke("select_all") })
+                            ToolbarButton.UNDO -> ({ callbacks.onToolbarEditingAction?.invoke("undo") })
+                            ToolbarButton.REDO -> ({ callbacks.onToolbarEditingAction?.invoke("redo") })
                             ToolbarButton.COPY -> ({ callbacks.onToolbarEditingAction?.invoke("copy") })
                             ToolbarButton.PASTE -> ({ callbacks.onToolbarEditingAction?.invoke("paste") })
                             ToolbarButton.HOME -> ({ callbacks.onToolbarEditingAction?.invoke("home") })

@@ -30,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -158,7 +157,7 @@ fun ClipboardSettingsContent(
                         Text(
                             text = tr(R.string.s_yiguanbi_zhishoujiwenzi_fuzhit_8bf4d),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = settingsSecondaryColor(),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                         )
                     }
@@ -182,7 +181,7 @@ fun ClipboardSettingsContent(
                         Text(
                             text = tr(R.string.s_yikaiqi_minganneironghuibaocun_3f987),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = settingsSecondaryColor(),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                         )
                     }
@@ -214,7 +213,7 @@ fun ClipboardSettingsContent(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Slider(
+                        XimeSlider(
                             value = maxMb,
                             onValueChange = { maxMb = it },
                             onValueChangeFinished = {
@@ -227,7 +226,7 @@ fun ClipboardSettingsContent(
                         Text(
                             text = tr(R.string.s_chaoguoshangxiandetupianbuhuib_f2e2d),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = settingsSecondaryColor()
                         )
                     }
                     HorizontalDivider(
@@ -258,7 +257,7 @@ fun ClipboardSettingsContent(
                                 tr(R.string.s_zhang, it.count, Formatter.formatFileSize(context, it.fileBytes))
                             } ?: tr(R.string.s_tongjizhong),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = settingsSecondaryColor()
                         )
                     }
                 }

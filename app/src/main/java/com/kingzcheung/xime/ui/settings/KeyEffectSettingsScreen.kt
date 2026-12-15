@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -92,7 +91,7 @@ fun KeyEffectSettingsContent(
                             Text(
                                 text = tr(R.string.s_anjianshibofangyinxiao),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = settingsSecondaryColor()
                             )
                         }
                         Switch(
@@ -127,7 +126,7 @@ fun KeyEffectSettingsContent(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Slider(
+                            XimeSlider(
                                 value = uiState.soundVolume.toFloat(),
                                 onValueChange = { viewModel.setSoundVolume(it.toInt()) },
                                 valueRange = 0f..100f,
@@ -149,7 +148,7 @@ fun KeyEffectSettingsContent(
                         Text(
                             text = tr(R.string.s_xuanzeshifougensuixitongshezhi),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = settingsSecondaryColor()
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -195,7 +194,7 @@ fun KeyEffectSettingsContent(
                                 Text(
                                     text = tr(R.string.s_shouzhitaiqishichufaduanzhendong),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = settingsSecondaryColor()
                                 )
                             }
                             Switch(
@@ -229,7 +228,7 @@ fun KeyEffectSettingsContent(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Slider(
+                            XimeSlider(
                                 value = uiState.pressDuration.toFloat(),
                                 onValueChange = { viewModel.setPressDuration(it.toInt()) },
                                 valueRange = 0f..100f,
@@ -260,7 +259,7 @@ fun KeyEffectSettingsContent(
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            Slider(
+                            XimeSlider(
                                 value = uiState.longPressDuration.toFloat(),
                                 onValueChange = { viewModel.setLongPressDuration(it.toInt()) },
                                 valueRange = 0f..100f,
@@ -292,7 +291,7 @@ fun KeyEffectSettingsContent(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Slider(
+                                XimeSlider(
                                     value = uiState.pressAmplitude.toFloat(),
                                     onValueChange = { viewModel.setPressAmplitude(it.toInt()) },
                                     valueRange = 0f..255f,
@@ -323,7 +322,7 @@ fun KeyEffectSettingsContent(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Slider(
+                                XimeSlider(
                                     value = uiState.longPressAmplitude.toFloat(),
                                     onValueChange = { viewModel.setLongPressAmplitude(it.toInt()) },
                                     valueRange = 0f..255f,
@@ -335,7 +334,7 @@ fun KeyEffectSettingsContent(
                         Text(
                             text = tr(R.string.s_dangzidingyishizhanghezhenfuju_2bff0),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = settingsSecondaryColor(),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                         )
                     }
