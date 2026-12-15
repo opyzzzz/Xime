@@ -81,6 +81,12 @@ fun LayoutDisplaySettingsContent(
     var showComments by remember {
         mutableStateOf(SettingsPreferences.showCandidateComments(context))
     }
+
+    // BEGIN INLINE_AUTOFILL_TOGGLE:UI_STATE
+    var inlineAutofillSuggestionsEnabled by remember {
+        mutableStateOf(SettingsPreferences.isInlineAutofillSuggestionsEnabled(context))
+    }
+    // END INLINE_AUTOFILL_TOGGLE:UI_STATE
     var inputTextLocation by remember {
         mutableStateOf(SettingsPreferences.getInputTextLocation(context))
     }
@@ -138,6 +144,29 @@ fun LayoutDisplaySettingsContent(
                     }
                 )
             }
+            item {
+                // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+                SettingCard(
+                    title = "内联自动填充建议",
+                    subtitle = "默认开启，关闭时使用系统自动填充",
+                    onClick = {
+                        val enabled = !inlineAutofillSuggestionsEnabled
+                        inlineAutofillSuggestionsEnabled = enabled
+                        SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
+                    },
+                    trailing = {
+                        SettingSwitch(
+                            checked = inlineAutofillSuggestionsEnabled,
+                            onCheckedChange = { enabled ->
+                                inlineAutofillSuggestionsEnabled = enabled
+                                SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
+                            }
+                        )
+                    }
+                )
+                // END INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+            }
+
 
             item {
                 SettingCard(
