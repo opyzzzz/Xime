@@ -104,7 +104,9 @@ contents["ui"] = insert_once(
 
 # Anchor the toggle to the stable "实体键盘检测" setting, not the trailing market card.
 # Upstream v3.6.0-alpha.1 uses SettingsToggleItem; newer main uses SettingCard.
-new_ui_anchor = '''                    title = tr(R.string.s_shitijianpanjiance),
+new_ui_anchor = '''            item {
+                SettingCard(
+                    title = tr(R.string.s_shitijianpanjiance),
                     subtitle = tr(R.string.s_guanbihoubujianceshitijianpan_6aaf1),
                     onClick = {
                         val enabled = !hardwareKeyboardDetection
@@ -123,6 +125,7 @@ new_ui_anchor = '''                    title = tr(R.string.s_shitijianpanjiance)
                         )
                     }
                 )
+            }
 '''
 old_ui_anchor = '''                    SettingsToggleItem(
                         icon = Icons.TwoTone.Keyboard,
