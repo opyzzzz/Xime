@@ -102,29 +102,37 @@ contents["ui"] = insert_once(
     "Settings UI state",
 )
 
-ui_control_anchor = '''                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-                    ) {
+ui_control_anchor = '''            item {
+                SettingCard(
+                    title = tr(R.string.s_bujushichang),
+                    onClick = onNavigateToMarket,
 '''
 contents["ui"] = insert_once(
     contents["ui"],
     ui_control_anchor,
-    '''
-                    // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
-                    SectionDivider()
-                    SettingsToggleItem(
-                        icon = Icons.AutoMirrored.TwoTone.Input,
-                        title = "内联自动填充建议",
-                        subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
-                        checked = inlineAutofillSuggestionsEnabled,
-                        onCheckedChange = { enabled ->
-                            inlineAutofillSuggestionsEnabled = enabled
-                            SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
-                        }
-                    )
-                    // END INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+    '''            item {
+                // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+                SettingCard(
+                    title = "内联自动填充建议",
+                    subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                    onClick = {
+                        val enabled = !inlineAutofillSuggestionsEnabled
+                        inlineAutofillSuggestionsEnabled = enabled
+                        SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
+                    },
+                    trailing = {
+                        SettingSwitch(
+                            checked = inlineAutofillSuggestionsEnabled,
+                            onCheckedChange = { enabled ->
+                                inlineAutofillSuggestionsEnabled = enabled
+                                SettingsPreferences.setInlineAutofillSuggestionsEnabled(context, enabled)
+                            }
+                        )
+                    }
+                )
+                // END INLINE_AUTOFILL_TOGGLE:UI_CONTROL
+            }
+
 ''',
     "Settings UI control",
 )
