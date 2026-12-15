@@ -30,10 +30,16 @@ files = [
     root / "app/src/main/res/values-zh-rHK/strings.xml",
     root / "app/src/main/res/values-zh-rMO/strings.xml",
 ]
-pattern = re.compile(
-    r"^[ \t]*// BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+)\r?\n"
+source_pattern = re.compile(
+    r"^[ \\t]*// BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+)\\r?\\n"
     r".*?"
-    r"^[ \t]*// END \1\r?\n?",
+    r"^[ \\t]*// END \\1\\r?\\n?",
+    re.MULTILINE | re.DOTALL,
+)
+xml_pattern = re.compile(
+    r"^[ \\t]*<!-- BEGIN (INLINE_AUTOFILL_TOGGLE:[A-Z_]+) -->\\r?\\n"
+    r".*?"
+    r"^[ \\t]*<!-- END \\1 -->\\r?\\n?",
     re.MULTILINE | re.DOTALL,
 )
 updated = []
@@ -42,6 +48,7 @@ for path in files:
     if not path.is_file():
         raise SystemExit(f"目标文件不存在：{path}")
     text = path.read_text(encoding="utf-8")
+    pattern = xml_pattern if path.suffix == ".xml" else source_pattern
     new_text, count = pattern.subn("", text)
     removed += count
     updated.append((path, new_text))
