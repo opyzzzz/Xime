@@ -45,7 +45,7 @@ markers = [
     "INLINE_AUTOFILL_TOGGLE:STRINGS_MO",
 ]
 base_markers = markers[:5]
-all_text = "\\n".join(contents.values())
+all_text = "\n".join(contents.values())
 present = [m for m in markers if f"// BEGIN {m}" in all_text]
 base_present = [m for m in base_markers if f"// BEGIN {m}" in all_text]
 if len(present) == len(markers):
@@ -68,7 +68,7 @@ def ensure_resource(text, marker, entries, label):
         if text.count(begin) != 1 or text.count(end) != 1:
             raise SystemExit(f"{label}：资源标记不完整或重复。")
         return text
-    block = "\\n" + begin + "\\n" + entries + "\\n" + end + "\\n"
+    block = "\n" + begin + "\n" + entries + "\n" + end + "\n"
     return insert_once(text, "</resources>", block, label)
 
 def replace_or_already(text, old, new, label):
@@ -82,13 +82,13 @@ def replace_or_already(text, old, new, label):
 if legacy_patch:
     contents["ui"] = replace_or_already(
         contents["ui"],
-        'title = tr(R.string.inline_autofill_suggestions_title),',
+        'title = "内联自动填充建议",',
         'title = tr(R.string.inline_autofill_suggestions_title),',
         "Inline autofill title migration",
     )
     contents["ui"] = replace_or_already(
         contents["ui"],
-        'subtitle = tr(R.string.inline_autofill_suggestions_summary),',
+        'subtitle = "控制是否显示密码管理器提供的内联自动填充建议",',
         'subtitle = tr(R.string.inline_autofill_suggestions_summary),',
         "Inline autofill summary migration",
     )
