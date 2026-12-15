@@ -146,7 +146,7 @@ if contents["ui"].count(new_ui_anchor) == 1:
                 // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
                 SettingCard(
                     title = "内联自动填充建议",
-                    subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                    subtitle = "默认开启，关闭时使用系统自动填充",
                     onClick = {
                         val enabled = !inlineAutofillSuggestionsEnabled
                         inlineAutofillSuggestionsEnabled = enabled
@@ -177,7 +177,7 @@ elif contents["ui"].count(old_ui_anchor) == 1:
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Keyboard,
                         title = "内联自动填充建议",
-                        subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                        subtitle = "默认开启，关闭时使用系统自动填充",
                         checked = inlineAutofillSuggestionsEnabled,
                         onCheckedChange = { enabled ->
                             inlineAutofillSuggestionsEnabled = enabled
