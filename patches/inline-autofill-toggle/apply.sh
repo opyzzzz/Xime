@@ -46,7 +46,7 @@ markers = [
 ]
 base_markers = markers[:5]
 all_text = "\n".join(contents.values())
-present = [m for m in markers if f"// BEGIN {m}" in all_text]
+present = [m for m in markers if f"// BEGIN {m}" in all_text or f"<!-- BEGIN {m} -->" in all_text]
 base_present = [m for m in base_markers if f"// BEGIN {m}" in all_text]
 if len(present) == len(markers):
     print("补丁已完整应用，无需重复操作。")
