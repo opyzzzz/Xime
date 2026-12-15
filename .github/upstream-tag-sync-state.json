@@ -1,55 +1,13 @@
 {
   "baseline_tag": "v3.5.2",
-  "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
+  "patch_fingerprint": "0d3ca544ed3f426f422394f6420a94c8f98a24ed9b6c8b37670ec9c69e50717f",
   "state_version": 2,
   "tags": {
     "v3.6.0": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "9686aae5de7fdfa7a426298c4bb7c20cda84d460",
+      "patch_fingerprint": "0d3ca544ed3f426f422394f6420a94c8f98a24ed9b6c8b37670ec9c69e50717f",
+      "result_commit": "acff4ea26f72ac765d45665797a8582876a0509c",
       "upstream_commit": "69d60fddae54284f9696fe9b830341fc30524916",
       "upstream_ref_sha": "4f144f9433355e85d8c4dcbb809c67577cabdeef"
-    },
-    "v3.6.0-alpha.1": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "5c10bdcae0b4b196f409688c495917b6674a0464",
-      "upstream_commit": "546f66d832391517edf938dd5fa2a805750aea14",
-      "upstream_ref_sha": "546f66d832391517edf938dd5fa2a805750aea14"
-    },
-    "v3.6.0-alpha.2": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "6edd3dc1cce748de159e8fa6e199d075628e4b80",
-      "upstream_commit": "080ad35db081da4434bf81749ec1756a5c3315c5",
-      "upstream_ref_sha": "080ad35db081da4434bf81749ec1756a5c3315c5"
-    },
-    "v3.6.0-alpha.3": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "e6172c9dbadb52fce5e9f0b7d739fcae6bc04a16",
-      "upstream_commit": "a7ec17a4ff41568a1db908836fc82b3b7cb22e76",
-      "upstream_ref_sha": "a7ec17a4ff41568a1db908836fc82b3b7cb22e76"
-    },
-    "v3.6.0-alpha.4": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "f3cbd245a12507ceb160ca68296f4cc43ca0bd62",
-      "upstream_commit": "0585c28637847087ad61262a563e23d8011bbe34",
-      "upstream_ref_sha": "0585c28637847087ad61262a563e23d8011bbe34"
-    },
-    "v3.6.0-alpha.5": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "4ae849db4a0b0b31779d8aade00e9d9dc6726400",
-      "upstream_commit": "5b9c095df03ff807ebe8d419a14be77853b63cb8",
-      "upstream_ref_sha": "5b9c095df03ff807ebe8d419a14be77853b63cb8"
-    },
-    "v3.6.0-alpha.6": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "a3b5b7a99fe35a518afdb30f574b7375a1732202",
-      "upstream_commit": "eb692a7892a878fc97fa3c16378ad1f85184ea15",
-      "upstream_ref_sha": "eb692a7892a878fc97fa3c16378ad1f85184ea15"
-    },
-    "v3.6.0-alpha.7": {
-      "patch_fingerprint": "e06e7d8ffddc59eb4151bf59417dcc6ce5a4737f7f8cf1e899f97a040bbe5ff4",
-      "result_commit": "ba1c3caa341fecf70fe45f21c3e97298fd0f9603",
-      "upstream_commit": "04737ef0171631ca331da71b436ab9d06a0e9e3a",
-      "upstream_ref_sha": "04737ef0171631ca331da71b436ab9d06a0e9e3a"
     }
   }
 }
