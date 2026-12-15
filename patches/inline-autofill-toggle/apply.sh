@@ -25,6 +25,9 @@ files = {
     "prefs": root / "app/src/main/java/com/kingzcheung/xime/settings/SettingsPreferences.kt",
     "ui": root / "app/src/main/java/com/kingzcheung/xime/ui/settings/LayoutDisplaySettingsScreen.kt",
     "service": root / "app/src/main/java/com/kingzcheung/xime/service/XimeInputMethodService.kt",
+    "strings_default": root / "app/src/main/res/values/strings.xml",
+    "strings_hk": root / "app/src/main/res/values-zh-rHK/strings.xml",
+    "strings_mo": root / "app/src/main/res/values-zh-rMO/strings.xml",
 }
 for path in files.values():
     if not path.is_file():
@@ -37,20 +40,80 @@ markers = [
     "INLINE_AUTOFILL_TOGGLE:UI_STATE",
     "INLINE_AUTOFILL_TOGGLE:UI_CONTROL",
     "INLINE_AUTOFILL_TOGGLE:SERVICE_GATE",
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_DEFAULT",
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_HK",
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_MO",
 ]
-all_text = "\n".join(contents.values())
+base_markers = markers[:5]
+all_text = "\\n".join(contents.values())
 present = [m for m in markers if f"// BEGIN {m}" in all_text]
+base_present = [m for m in base_markers if f"// BEGIN {m}" in all_text]
 if len(present) == len(markers):
     print("补丁已完整应用，无需重复操作。")
     raise SystemExit(0)
-if present:
-    raise SystemExit("检测到不完整的补丁标记；为避免破坏文件，已停止。请先检查或回滚。")
+if base_present and len(base_present) != len(base_markers):
+    raise SystemExit("检测到不完整的核心补丁标记；为避免破坏文件，已停止。")
+legacy_patch = len(base_present) == len(base_markers)
 
 def insert_once(text, anchor, addition, label):
     count = text.count(anchor)
     if count != 1:
         raise SystemExit(f"{label}：定位锚点应恰好出现 1 次，实际 {count} 次；未写入文件。")
     return text.replace(anchor, anchor + addition, 1)
+
+def ensure_resource(text, marker, entries, label):
+    begin = f"    <!-- BEGIN {marker} -->"
+    end = f"    <!-- END {marker} -->"
+    if begin in text or end in text:
+        if text.count(begin) != 1 or text.count(end) != 1:
+            raise SystemExit(f"{label}：资源标记不完整或重复。")
+        return text
+    block = "\\n" + begin + "\\n" + entries + "\\n" + end + "\\n"
+    return insert_once(text, "</resources>", block, label)
+
+def replace_or_already(text, old, new, label):
+    old_count, new_count = text.count(old), text.count(new)
+    if old_count == 1 and new_count == 0:
+        return text.replace(old, new, 1)
+    if old_count == 0 and new_count == 1:
+        return text
+    raise SystemExit(f"{label}：旧/新文案匹配数量异常（old={old_count}, new={new_count}）。")
+
+if legacy_patch:
+    contents["ui"] = replace_or_already(
+        contents["ui"],
+        'title = tr(R.string.inline_autofill_suggestions_title),',
+        'title = tr(R.string.inline_autofill_suggestions_title),',
+        "Inline autofill title migration",
+    )
+    contents["ui"] = replace_or_already(
+        contents["ui"],
+        'subtitle = tr(R.string.inline_autofill_suggestions_summary),',
+        'subtitle = tr(R.string.inline_autofill_suggestions_summary),',
+        "Inline autofill summary migration",
+    )
+
+contents["strings_default"] = ensure_resource(
+    contents["strings_default"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_DEFAULT",
+    '''    <string name="inline_autofill_suggestions_title">内联自动填充建议</string>
+    <string name="inline_autofill_suggestions_summary">默认开启，关闭后使用系统自动填充建议</string>''',
+    "Simplified Chinese autofill strings",
+)
+contents["strings_hk"] = ensure_resource(
+    contents["strings_hk"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_HK",
+    '''    <string name="inline_autofill_suggestions_title">內嵌自動填入建議</string>
+    <string name="inline_autofill_suggestions_summary">預設開啟，關閉後使用系統自動填入建議</string>''',
+    "Traditional Chinese (Hong Kong) autofill strings",
+)
+contents["strings_mo"] = ensure_resource(
+    contents["strings_mo"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_MO",
+    '''    <string name="inline_autofill_suggestions_title">內嵌自動填入建議</string>
+    <string name="inline_autofill_suggestions_summary">預設開啟，關閉後使用系統自動填入建議</string>''',
+    "Traditional Chinese (Macau) autofill strings",
+)
 
 contents["prefs"] = insert_once(
     contents["prefs"],
@@ -145,8 +208,8 @@ if contents["ui"].count(new_ui_anchor) == 1:
         '''            item {
                 // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
                 SettingCard(
-                    title = "内联自动填充建议",
-                    subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                    title = tr(R.string.inline_autofill_suggestions_title),
+                    subtitle = tr(R.string.inline_autofill_suggestions_summary),
                     onClick = {
                         val enabled = !inlineAutofillSuggestionsEnabled
                         inlineAutofillSuggestionsEnabled = enabled
@@ -176,8 +239,8 @@ elif contents["ui"].count(old_ui_anchor) == 1:
                     // BEGIN INLINE_AUTOFILL_TOGGLE:UI_CONTROL
                     SettingsToggleItem(
                         icon = Icons.TwoTone.Keyboard,
-                        title = "内联自动填充建议",
-                        subtitle = "控制是否显示密码管理器提供的内联自动填充建议",
+                        title = tr(R.string.inline_autofill_suggestions_title),
+                        subtitle = tr(R.string.inline_autofill_suggestions_summary),
                         checked = inlineAutofillSuggestionsEnabled,
                         onCheckedChange = { enabled ->
                             inlineAutofillSuggestionsEnabled = enabled
@@ -206,6 +269,28 @@ contents["service"] = insert_once(
         // END INLINE_AUTOFILL_TOGGLE:SERVICE_GATE
 ''',
     "Inline suggestions service gate",
+)
+
+contents["strings_default"] = ensure_resource(
+    contents["strings_default"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_DEFAULT",
+    '''    <string name="inline_autofill_suggestions_title">内联自动填充建议</string>
+    <string name="inline_autofill_suggestions_summary">默认开启，关闭后使用系统自动填充建议</string>''',
+    "Simplified Chinese autofill strings",
+)
+contents["strings_hk"] = ensure_resource(
+    contents["strings_hk"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_HK",
+    '''    <string name="inline_autofill_suggestions_title">內嵌自動填入建議</string>
+    <string name="inline_autofill_suggestions_summary">預設開啟，關閉後使用系統自動填入建議</string>''',
+    "Traditional Chinese (Hong Kong) autofill strings",
+)
+contents["strings_mo"] = ensure_resource(
+    contents["strings_mo"],
+    "INLINE_AUTOFILL_TOGGLE:STRINGS_MO",
+    '''    <string name="inline_autofill_suggestions_title">內嵌自動填入建議</string>
+    <string name="inline_autofill_suggestions_summary">預設開啟，關閉後使用系統自動填入建議</string>''',
+    "Traditional Chinese (Macau) autofill strings",
 )
 
 # 所有定位和重复执行检查均通过后才写文件，避免部分应用。
