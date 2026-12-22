@@ -93,6 +93,9 @@ jobs:
           git fetch --no-tags upstream \
             "refs/tags/$TAG:refs/upstream-tags/$TAG"
 
+          # 上游 Tag 不包含目标仓库的补丁脚本；先复制到 Runner 临时目录，避免切换源码时丢失。
+          cp .github/scripts/remove_internet_permission.py "$RUNNER_TEMP/remove_internet_permission.py"
+
           git checkout --detach "refs/upstream-tags/$TAG"
 
           manifest="app/src/main/AndroidManifest.xml"
@@ -103,10 +106,10 @@ jobs:
           fi
 
           # 使用 XML 感知的精准补丁：仅移除 INTERNET 权限节点，保留其他 Manifest 内容。
-          python3 .github/scripts/remove_internet_permission.py "$manifest"
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest"
 
           # 补丁后验证 XML 可解析，且所有 INTERNET 权限声明均已移除。
-          python3 .github/scripts/remove_internet_permission.py "$manifest" --verify
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest" --verify
 
           # 仅当 Manifest 发生变化时创建补丁提交。
           if ! git diff --quiet -- "$manifest"; then
@@ -118,7 +121,7 @@ jobs:
 
           # 从最终提交导出文件，再次独立验证，确保 Tag 指向的提交不含该权限。
           git show "HEAD:$manifest" > /tmp/patched-AndroidManifest.xml
-          python3 .github/scripts/remove_internet_permission.py /tmp/patched-AndroidManifest.xml --verify
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" /tmp/patched-AndroidManifest.xml --verify
 
           # 创建同名 Tag，指向已经验证的提交
           git tag "$TAG"
