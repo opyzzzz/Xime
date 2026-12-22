@@ -1,0 +1,183 @@
+name: Sync Patched Latest Upstream Tag
+
+on:
+  schedule:
+    # 每 6 小时检查一次（UTC）
+    - cron: "17 */6 * * *"
+
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "指定需要同步的 Tag，留空则自动获取最新 Tag"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-patched-latest-tag
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          # 不让 checkout 注入 GITHUB_TOKEN 的 http.extraheader；推送时只使用 SYNC_PAT。
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Add upstream repository
+        run: |
+          git remote add upstream https://github.com/ximeiorg/Xime.git
+
+      - name: Get latest upstream tag
+        id: latest
+        env:
+          TAG_FILTER: ${{ github.event.inputs.tag || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${TAG_FILTER// /}" ]]; then
+            latest_tag="$TAG_FILTER"
+            echo "Using manually specified tag: $latest_tag"
+          else
+            latest_tag="$(
+              git ls-remote --tags --refs upstream |
+              awk '{sub("refs/tags/", "", $2); print $2}' |
+              sort -V |
+              tail -n 1
+            )"
+          fi
+
+          if [[ -z "$latest_tag" ]]; then
+            echo "No upstream tag found."
+            exit 0
+          fi
+
+          echo "tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream tag: $latest_tag"
+
+      - name: Sync and patch latest tag
+        if: steps.latest.outputs.tag != ''
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+          APP_TOKEN: ${{ secrets.SYNC_PAT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Processing tag: $TAG"
+
+          # 已存在的目标 Tag 不覆盖
+          if git ls-remote --exit-code --refs origin \
+            "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists in target repository; skipping."
+            exit 0
+          fi
+
+          # 获取上游 Tag 到独立 ref，避免与本地 Tag 冲突
+          git fetch --no-tags upstream \
+            "refs/tags/$TAG:refs/upstream-tags/$TAG"
+
+          git checkout --detach "refs/upstream-tags/$TAG"
+
+          manifest="app/src/main/AndroidManifest.xml"
+
+          if [[ ! -f "$manifest" ]]; then
+            echo "::error::AndroidManifest.xml not found in $TAG."
+            exit 1
+          fi
+
+          # 幂等补丁：移除 INTERNET 权限，确保该版本不能通过 Android INTERNET 权限联网
+          python3 - "$manifest" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          path = pathlib.Path(sys.argv[1])
+          content = path.read_text(encoding="utf-8")
+          pattern = (
+              r'^\s*<uses-permission(?:-sdk-\d+)?\b'
+              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
+              r'[^>]*/?>\s*\n?'
+          )
+          updated, count = re.subn(pattern, "", content, flags=re.MULTILINE)
+          if count:
+              path.write_text(updated, encoding="utf-8")
+              print(f"Removed {count} INTERNET permission declaration(s).")
+          else:
+              print("No INTERNET permission declaration found; already patched.")
+          PY
+
+          # 验证补丁后的 Manifest：必须不存在 INTERNET 权限声明
+          python3 - "$manifest" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          pattern = (
+              r'<uses-permission(?:-sdk-\d+)?\b'
+              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
+          )
+
+          if re.search(pattern, content):
+              raise SystemExit("INTERNET permission removal verification failed")
+
+          print("INTERNET permission removal verification passed.")
+          PY
+
+          # 仅当 Manifest 发生变化时创建补丁提交
+          if ! git diff --quiet -- "$manifest"; then
+            git add "$manifest"
+            git commit -m "chore: remove INTERNET permission for $TAG"
+          else
+            echo "Manifest already has no INTERNET permission."
+          fi
+
+          # 从最终提交导出文件，再次独立验证：权限必须不存在
+          git show "HEAD:$manifest" > /tmp/patched-AndroidManifest.xml
+
+          python3 - /tmp/patched-AndroidManifest.xml <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+          pattern = (
+              r'<uses-permission(?:-sdk-\d+)?\b'
+              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
+          )
+
+          if re.search(pattern, content):
+              raise SystemExit("Final commit verification failed: INTERNET permission remains")
+
+          print("Final commit verification passed: INTERNET permission is absent.")
+          PY
+
+          # 创建同名 Tag，指向已经验证的提交
+          git tag "$TAG"
+
+          # 使用 GitHub App Token 推送 Tag，产生正常的 push.tags 事件，
+          # 由该 Tag 自身携带的 release.yml 工作流负责构建。
+          # 清除可能残留的 checkout 认证 Header，确保 Git 使用上面的 PAT URL。
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git remote set-url origin "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "refs/tags/$TAG"
+
+          echo "Successfully pushed patched tag: $TAG"
+          echo "The tag push event will trigger the release workflow from this tag."
