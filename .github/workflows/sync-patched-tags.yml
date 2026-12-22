@@ -93,6 +93,9 @@ jobs:
           git fetch --no-tags upstream \
             "refs/tags/$TAG:refs/upstream-tags/$TAG"
 
+          # 上游 Tag 不包含目标仓库的补丁脚本；先复制到 Runner 临时目录，避免切换源码时丢失。
+          cp .github/scripts/remove_internet_permission.py "$RUNNER_TEMP/remove_internet_permission.py"
+
           git checkout --detach "refs/upstream-tags/$TAG"
 
           manifest="app/src/main/AndroidManifest.xml"
@@ -102,46 +105,13 @@ jobs:
             exit 1
           fi
 
-          # 幂等补丁：移除 INTERNET 权限，确保该版本不能通过 Android INTERNET 权限联网
-          python3 - "$manifest" <<'PY'
-          import pathlib
-          import re
-          import sys
+          # 使用 XML 感知的精准补丁：仅移除 INTERNET 权限节点，保留其他 Manifest 内容。
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest"
 
-          path = pathlib.Path(sys.argv[1])
-          content = path.read_text(encoding="utf-8")
-          pattern = (
-              r'^\s*<uses-permission(?:-sdk-\d+)?\b'
-              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
-              r'[^>]*/?>\s*\n?'
-          )
-          updated, count = re.subn(pattern, "", content, flags=re.MULTILINE)
-          if count:
-              path.write_text(updated, encoding="utf-8")
-              print(f"Removed {count} INTERNET permission declaration(s).")
-          else:
-              print("No INTERNET permission declaration found; already patched.")
-          PY
+          # 补丁后验证 XML 可解析，且所有 INTERNET 权限声明均已移除。
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest" --verify
 
-          # 验证补丁后的 Manifest：必须不存在 INTERNET 权限声明
-          python3 - "$manifest" <<'PY'
-          import pathlib
-          import re
-          import sys
-
-          content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          pattern = (
-              r'<uses-permission(?:-sdk-\d+)?\b'
-              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
-          )
-
-          if re.search(pattern, content):
-              raise SystemExit("INTERNET permission removal verification failed")
-
-          print("INTERNET permission removal verification passed.")
-          PY
-
-          # 仅当 Manifest 发生变化时创建补丁提交
+          # 仅当 Manifest 发生变化时创建补丁提交。
           if ! git diff --quiet -- "$manifest"; then
             git add "$manifest"
             git commit -m "chore: remove INTERNET permission for $TAG"
@@ -149,25 +119,9 @@ jobs:
             echo "Manifest already has no INTERNET permission."
           fi
 
-          # 从最终提交导出文件，再次独立验证：权限必须不存在
+          # 从最终提交导出文件，再次独立验证，确保 Tag 指向的提交不含该权限。
           git show "HEAD:$manifest" > /tmp/patched-AndroidManifest.xml
-
-          python3 - /tmp/patched-AndroidManifest.xml <<'PY'
-          import pathlib
-          import re
-          import sys
-
-          content = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-          pattern = (
-              r'<uses-permission(?:-sdk-\d+)?\b'
-              r'(?=[^>]*\bandroid:name\s*=\s*["\']android\.permission\.INTERNET["\'])'
-          )
-
-          if re.search(pattern, content):
-              raise SystemExit("Final commit verification failed: INTERNET permission remains")
-
-          print("Final commit verification passed: INTERNET permission is absent.")
-          PY
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" /tmp/patched-AndroidManifest.xml --verify
 
           # 创建同名 Tag，指向已经验证的提交
           git tag "$TAG"
