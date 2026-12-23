@@ -31,7 +31,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          # 不让 checkout 注入 GITHUB_TOKEN 的 http.extraheader；推送时只使用 SYNC_PAT。
           persist-credentials: false
 
       - name: Configure Git
@@ -82,53 +81,35 @@ jobs:
 
           echo "Processing tag: $TAG"
 
-          # 已存在的目标 Tag 不覆盖
-          if git ls-remote --exit-code --refs origin \
-            "refs/tags/$TAG" >/dev/null 2>&1; then
+          if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "Tag already exists in target repository; skipping."
             exit 0
           fi
 
-          # 获取上游 Tag 到独立 ref，避免与本地 Tag 冲突
-          git fetch --no-tags upstream \
-            "refs/tags/$TAG:refs/upstream-tags/$TAG"
-
-          # 上游 Tag 不包含目标仓库的补丁脚本；先复制到 Runner 临时目录，避免切换源码时丢失。
+          git fetch --no-tags upstream "refs/tags/$TAG:refs/upstream-tags/$TAG"
           cp .github/scripts/remove_internet_permission.py "$RUNNER_TEMP/remove_internet_permission.py"
-
           git checkout --detach "refs/upstream-tags/$TAG"
 
           manifest="app/src/main/AndroidManifest.xml"
-
           if [[ ! -f "$manifest" ]]; then
             echo "::error::AndroidManifest.xml not found in $TAG."
             exit 1
           fi
 
-          # 使用 XML 感知的精准补丁：仅移除 INTERNET 权限节点，保留其他 Manifest 内容。
           python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest"
-
-          # 补丁后验证 XML 可解析，且所有 INTERNET 权限声明均已移除。
           python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest" --verify
 
-          # 仅当 Manifest 发生变化时创建补丁提交。
           if ! git diff --quiet -- "$manifest"; then
             git add "$manifest"
-            git commit -m "chore: remove INTERNET permission for $TAG"
+            git commit -m "chore: block INTERNET permission for $TAG"
           else
-            echo "Manifest already has no INTERNET permission."
+            echo "Manifest Merger rule already present."
           fi
 
-          # 从最终提交导出文件，再次独立验证，确保 Tag 指向的提交不含该权限。
           git show "HEAD:$manifest" > /tmp/patched-AndroidManifest.xml
           python3 "$RUNNER_TEMP/remove_internet_permission.py" /tmp/patched-AndroidManifest.xml --verify
 
-          # 创建同名 Tag，指向已经验证的提交
           git tag "$TAG"
-
-          # 使用 GitHub App Token 推送 Tag，产生正常的 push.tags 事件，
-          # 由该 Tag 自身携带的 release.yml 工作流负责构建。
-          # 清除可能残留的 checkout 认证 Header，确保 Git 使用上面的 PAT URL。
           git config --local --unset-all http.https://github.com/.extraheader || true
           git remote set-url origin "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push origin "refs/tags/$TAG"
