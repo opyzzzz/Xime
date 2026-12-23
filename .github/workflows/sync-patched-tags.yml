@@ -1,0 +1,118 @@
+name: Sync Patched Latest Upstream Tag
+
+on:
+  schedule:
+    # 每 6 小时检查一次（UTC）
+    - cron: "17 */6 * * *"
+
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "指定需要同步的 Tag，留空则自动获取最新 Tag"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-patched-latest-tag
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Add upstream repository
+        run: |
+          git remote add upstream https://github.com/ximeiorg/Xime.git
+
+      - name: Get latest upstream tag
+        id: latest
+        env:
+          TAG_FILTER: ${{ github.event.inputs.tag || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${TAG_FILTER// /}" ]]; then
+            latest_tag="$TAG_FILTER"
+            echo "Using manually specified tag: $latest_tag"
+          else
+            latest_tag="$(
+              git ls-remote --tags --refs upstream |
+              awk '{sub("refs/tags/", "", $2); print $2}' |
+              sort -V |
+              tail -n 1
+            )"
+          fi
+
+          if [[ -z "$latest_tag" ]]; then
+            echo "No upstream tag found."
+            exit 0
+          fi
+
+          echo "tag=$latest_tag" >> "$GITHUB_OUTPUT"
+          echo "Latest upstream tag: $latest_tag"
+
+      - name: Sync and patch latest tag
+        if: steps.latest.outputs.tag != ''
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+          APP_TOKEN: ${{ secrets.SYNC_PAT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Processing tag: $TAG"
+
+          if git ls-remote --exit-code --refs origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag already exists in target repository; skipping."
+            exit 0
+          fi
+
+          git fetch --no-tags upstream "refs/tags/$TAG:refs/upstream-tags/$TAG"
+          cp .github/scripts/remove_internet_permission.py "$RUNNER_TEMP/remove_internet_permission.py"
+          git checkout --detach "refs/upstream-tags/$TAG"
+
+          manifest="app/src/main/AndroidManifest.xml"
+          if [[ ! -f "$manifest" ]]; then
+            echo "::error::AndroidManifest.xml not found in $TAG."
+            exit 1
+          fi
+
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest"
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" "$manifest" --verify
+
+          if ! git diff --quiet -- "$manifest"; then
+            git add "$manifest"
+            git commit -m "chore: block INTERNET permission for $TAG"
+          else
+            echo "Manifest Merger rule already present."
+          fi
+
+          git show "HEAD:$manifest" > /tmp/patched-AndroidManifest.xml
+          python3 "$RUNNER_TEMP/remove_internet_permission.py" /tmp/patched-AndroidManifest.xml --verify
+
+          git tag "$TAG"
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git remote set-url origin "https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin "refs/tags/$TAG"
+
+          echo "Successfully pushed patched tag: $TAG"
+          echo "The tag push event will trigger the release workflow from this tag."
