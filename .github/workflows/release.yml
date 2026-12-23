@@ -219,7 +219,7 @@ jobs:
         working-directory: tools/xime-plugin
         shell: bash
         run: |
-          VERSION=$(awk -F'"' '/^\[package\\]/{p=1;next} /^\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
+          VERSION=$(awk -F'"' '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
           if [ -z "$VERSION" ]; then
             echo "::error::无法从 tools/xime-plugin/Cargo.toml 读取 xipm 版本号"
             exit 1
