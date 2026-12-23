@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Remove INTERNET permission declarations without rewriting the Manifest."""
+"""Add a Manifest Merger rule that strips INTERNET from the final app Manifest."""
 
 from __future__ import annotations
 
@@ -9,31 +9,46 @@ import sys
 import xml.parsers.expat
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
+TOOLS_NS = "http://schemas.android.com/tools"
 TARGET_PERMISSION = "android.permission.INTERNET"
+REMOVE_RULE = "remove"
 
 
-def permission_ranges(data: bytes) -> list[tuple[int, int]]:
+def inspect_manifest(data: bytes) -> tuple[list[tuple[int, int]], list[tuple[int, int]], bool]:
+    """Return removable permission ranges, existing remove-rule ranges, and tools namespace."""
     parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
-    stack: list[tuple[str, int, bool]] = []
-    ranges: list[tuple[int, int]] = []
+    stack: list[tuple[str, int, str]] = []
+    permissions: list[tuple[int, int]] = []
+    remove_rules: list[tuple[int, int]] = []
+    has_tools_namespace = False
 
     def local_name(name: str) -> str:
         return name.rsplit("}", 1)[-1]
 
     def start_element(name: str, attrs: dict[str, str]) -> None:
-        is_target = (
+        nonlocal has_tools_namespace
+        if name == "manifest":
+            has_tools_namespace = any(
+                key.startswith("xmlns:") and value == TOOLS_NS
+                for key, value in attrs.items()
+            )
+        is_permission = (
             local_name(name) in {"uses-permission", "uses-permission-sdk-23"}
             and attrs.get(f"{ANDROID_NS}}}name") == TARGET_PERMISSION
         )
-        stack.append((name, parser.CurrentByteIndex, is_target))
+        rule = attrs.get(f"{TOOLS_NS}}}node", "")
+        kind = "remove-rule" if is_permission and rule == REMOVE_RULE else (
+            "permission" if is_permission else ""
+        )
+        stack.append((name, parser.CurrentByteIndex, kind))
 
     def end_element(name: str) -> None:
         if not stack:
             raise ValueError("Malformed XML element stack")
-        opened_name, start, is_target = stack.pop()
+        opened_name, start, kind = stack.pop()
         if opened_name != name:
             raise ValueError("Mismatched XML element")
-        if not is_target:
+        if not kind:
             return
 
         end = parser.CurrentByteIndex
@@ -42,21 +57,59 @@ def permission_ranges(data: bytes) -> list[tuple[int, int]]:
             if closing_end < 0:
                 raise ValueError("Malformed closing tag")
             end = closing_end + 1
-        elif data[max(start, end - 2):end] == b"/>":
-            pass
-        else:
-            # Expat reports the position immediately after a self-closing tag.
+        elif data[max(start, end - 2):end] != b"/>":
             closing_end = data.find(b">", start)
             if closing_end < 0:
                 raise ValueError("Malformed permission element")
             end = closing_end + 1
 
-        ranges.append((start, end))
+        (remove_rules if kind == "remove-rule" else permissions).append((start, end))
 
     parser.StartElementHandler = start_element
     parser.EndElementHandler = end_element
     parser.Parse(data, True)
-    return sorted(ranges)
+    return sorted(permissions), sorted(remove_rules), has_tools_namespace
+
+
+def add_remove_rule(data: bytes) -> bytes:
+    permissions, rules, has_tools_namespace = inspect_manifest(data)
+    if not has_tools_namespace:
+        raise ValueError('Manifest must declare xmlns:tools="http://schemas.android.com/tools"')
+
+    updated = data
+    # Remove explicit app-level declarations; the tools rule below blocks lower-priority
+    # library manifests from reintroducing the permission during manifest merging.
+    for start, end in reversed(permissions):
+        while end < len(updated) and updated[end:end + 1] in (b" ", b"\\t"):
+            end += 1
+        updated = updated[:start] + updated[end:]
+
+    _, rules, _ = inspect_manifest(updated)
+    if len(rules) > 1:
+        for start, end in reversed(rules[1:]):
+            while end < len(updated) and updated[end:end + 1] in (b" ", b"\\t"):
+                end += 1
+            updated = updated[:start] + updated[end:]
+
+    if not rules:
+        # Insert immediately before </manifest>, after all existing top-level declarations.
+        closing = updated.rfind(b"</manifest>")
+        if closing < 0:
+            raise ValueError("Manifest closing tag not found")
+        newline = b"\\r\\n" if b"\\r\\n" in updated else b"\\n"
+        rule = (
+            b'    <uses-permission android:name="android.permission.INTERNET" '
+            b'tools:node="remove" />'
+            + newline
+            + newline
+        )
+        updated = updated[:closing] + rule + updated[closing:]
+
+    # Parse the result and ensure exactly one remove directive remains.
+    permissions, rules, _ = inspect_manifest(updated)
+    if permissions or len(rules) != 1:
+        raise ValueError("Failed to establish a single INTERNET removal rule")
+    return updated
 
 
 def main() -> int:
@@ -71,45 +124,36 @@ def main() -> int:
 
     original = args.manifest.read_bytes()
     try:
-        ranges = permission_ranges(original)
+        permissions, rules, has_tools_namespace = inspect_manifest(original)
     except (xml.parsers.expat.ExpatError, ValueError) as exc:
         print(f"ERROR: Invalid AndroidManifest.xml: {exc}", file=sys.stderr)
         return 1
 
     if args.verify:
-        if ranges:
+        if permissions or len(rules) != 1 or not has_tools_namespace:
             print(
-                f"ERROR: {len(ranges)} INTERNET permission declaration(s) remain.",
+                "ERROR: Expected exactly one tools:node=\"remove\" rule for INTERNET "
+                "and no explicit INTERNET permission declaration.",
                 file=sys.stderr,
             )
             return 1
-        print("Verified: INTERNET permission is absent.")
+        print("Verified: INTERNET is blocked from the merged Manifest.")
         return 0
 
-    if not ranges:
-        print("No INTERNET permission declaration found; already patched.")
-        return 0
-
-    updated = original
-    for start, end in reversed(ranges):
-        # Consume only the declaration and its trailing horizontal whitespace;
-        # retain line endings and all unrelated XML bytes.
-        while end < len(updated) and updated[end:end + 1] in (b" ", b"\t"):
-            end += 1
-        updated = updated[:start] + updated[end:]
-
-    # Validate the edited XML and ensure no matching permission remains.
     try:
-        remaining = permission_ranges(updated)
+        updated = add_remove_rule(original)
+        # A second pass proves the patch is idempotent.
+        if add_remove_rule(updated) != updated:
+            raise ValueError("Patch is not idempotent")
     except (xml.parsers.expat.ExpatError, ValueError) as exc:
-        print(f"ERROR: Patched Manifest is invalid: {exc}", file=sys.stderr)
-        return 1
-    if remaining:
-        print("ERROR: INTERNET permission removal was incomplete.", file=sys.stderr)
+        print(f"ERROR: Could not patch AndroidManifest.xml: {exc}", file=sys.stderr)
         return 1
 
-    args.manifest.write_bytes(updated)
-    print(f"Removed {len(ranges)} INTERNET permission declaration(s).")
+    if updated != original:
+        args.manifest.write_bytes(updated)
+        print("Added Manifest Merger removal rule for INTERNET.")
+    else:
+        print("Manifest Merger removal rule already present; no change.")
     return 0
 
 
