@@ -25,13 +25,12 @@ def inspect_manifest(data: bytes) -> tuple[list[tuple[int, int]], list[tuple[int
     def local_name(name: str) -> str:
         return name.rsplit("}", 1)[-1]
 
-    def start_element(name: str, attrs: dict[str, str]) -> None:
+    def start_namespace_decl(prefix: str | None, uri: str) -> None:
         nonlocal has_tools_namespace
-        if name == "manifest":
-            has_tools_namespace = any(
-                key.startswith("xmlns:") and value == TOOLS_NS
-                for key, value in attrs.items()
-            )
+        if prefix == "tools" and uri == TOOLS_NS:
+            has_tools_namespace = True
+
+    def start_element(name: str, attrs: dict[str, str]) -> None:
         is_permission = (
             local_name(name) in {"uses-permission", "uses-permission-sdk-23"}
             and attrs.get(f"{ANDROID_NS}}}name") == TARGET_PERMISSION
@@ -65,6 +64,7 @@ def inspect_manifest(data: bytes) -> tuple[list[tuple[int, int]], list[tuple[int
 
         (remove_rules if kind == "remove-rule" else permissions).append((start, end))
 
+    parser.StartNamespaceDeclHandler = start_namespace_decl
     parser.StartElementHandler = start_element
     parser.EndElementHandler = end_element
     parser.Parse(data, True)
