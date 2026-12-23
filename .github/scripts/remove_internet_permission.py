@@ -80,14 +80,14 @@ def add_remove_rule(data: bytes) -> bytes:
     # Remove explicit app-level declarations; the tools rule below blocks lower-priority
     # library manifests from reintroducing the permission during manifest merging.
     for start, end in reversed(permissions):
-        while end < len(updated) and updated[end:end + 1] in (b" ", b"\\t"):
+        while end < len(updated) and updated[end:end + 1] in (b" ", b"\t"):
             end += 1
         updated = updated[:start] + updated[end:]
 
     _, rules, _ = inspect_manifest(updated)
     if len(rules) > 1:
         for start, end in reversed(rules[1:]):
-            while end < len(updated) and updated[end:end + 1] in (b" ", b"\\t"):
+            while end < len(updated) and updated[end:end + 1] in (b" ", b"\t"):
                 end += 1
             updated = updated[:start] + updated[end:]
 
@@ -96,7 +96,7 @@ def add_remove_rule(data: bytes) -> bytes:
         closing = updated.rfind(b"</manifest>")
         if closing < 0:
             raise ValueError("Manifest closing tag not found")
-        newline = b"\\r\\n" if b"\\r\\n" in updated else b"\\n"
+        newline = b"\r\n" if b"\r\n" in updated else b"\n"
         rule = (
             b'    <uses-permission android:name="android.permission.INTERNET" '
             b'tools:node="remove" />'
