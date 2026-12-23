@@ -111,7 +111,7 @@ jobs:
             permissions="$("$APKANALYZER" manifest permissions "$apk")"
             if grep -Fxq 'android.permission.INTERNET' <<< "$permissions"; then
               echo "::error::INTERNET permission found in $apk; refusing to publish."
-              printf '%s\\n' "$permissions"
+              printf '%s\n' "$permissions"
               exit 1
             fi
             echo "Verified: INTERNET permission absent from $apk"
@@ -219,7 +219,7 @@ jobs:
         working-directory: tools/xime-plugin
         shell: bash
         run: |
-          VERSION=$(awk -F'"' '/^\\[package\\]/{p=1;next} /^\\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
+          VERSION=$(awk -F'"' '/^\[package\\]/{p=1;next} /^\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
           if [ -z "$VERSION" ]; then
             echo "::error::无法从 tools/xime-plugin/Cargo.toml 读取 xipm 版本号"
             exit 1
