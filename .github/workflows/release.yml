@@ -43,7 +43,6 @@ jobs:
 
       - name: Install build tools
         run: |
-          # ubuntu-latest 自带 cmake/ninja，仅在缺失时安装，避免 apt 镜像抖动拖垮整个 job
           if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y cmake ninja-build
@@ -52,7 +51,6 @@ jobs:
           ninja --version
 
       - name: Verify MNN submodule
-        # 推理后端已改为源码内嵌的 MNN 子模块（不再下载预编译的 ONNX Runtime）
         run: |
           if [ ! -f app/src/main/jni/MNN/CMakeLists.txt ]; then
             echo "::error::MNN 子模块缺失：checkout 必须带 submodules: recursive"
@@ -86,11 +84,38 @@ jobs:
         uses: dtolnay/rust-toolchain@1.100.1
 
       - name: Build P2P native libs
-        # 四个 ABI 的 libxime_p2p_jni.so 不入库，发布包必须现场交叉编译。
         run: bash scripts/build-p2p-android.sh
 
       - name: Build Release APKs (Signed)
         run: ./gradlew assembleRelease --no-daemon
+
+      - name: Verify INTERNET permission is absent from every APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer -perm -u+x -print -quit)"
+          if [[ -z "$APKANALYZER" ]]; then
+            echo "::error::apkanalyzer not found in Android SDK."
+            exit 1
+          fi
+
+          mapfile -t APKS < <(find app/build/outputs/apk/release -type f -name 'Xime-*.apk' | sort)
+          if [[ ${#APKS[@]} -eq 0 ]]; then
+            echo "::error::No release APKs found to verify."
+            exit 1
+          fi
+
+          for apk in "${APKS[@]}"; do
+            echo "Checking permissions in $apk"
+            permissions="$("$APKANALYZER" manifest permissions "$apk")"
+            if grep -Fxq 'android.permission.INTERNET' <<< "$permissions"; then
+              echo "::error::INTERNET permission found in $apk; refusing to publish."
+              printf '%s\\n' "$permissions"
+              exit 1
+            fi
+            echo "Verified: INTERNET permission absent from $apk"
+          done
 
       - name: Build Plugin XIPKs (Unsigned)
         run: bash scripts/build-plugins.sh
@@ -137,8 +162,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # xipm CLI 多平台构建：与 APK 构建并行，产物先存 artifact，
-  # 再由 publish-xipm 在 Release 创建后追加（避免两 job 同时建 Release 的竞态）
   build-xipm:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -188,7 +211,6 @@ jobs:
           CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
           CXX_aarch64_unknown_linux_gnu: aarch64-linux-gnu-g++
           AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
-          # 交叉链接必须有显式 linker：rustc 默认用宿主 cc，最终链接 aarch64 产物会失败
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
         run: cargo build --release --target ${{ matrix.target }}
 
@@ -197,8 +219,7 @@ jobs:
         working-directory: tools/xime-plugin
         shell: bash
         run: |
-          # 只取 [package] 段内的 version，避免误读依赖版本
-          VERSION=$(awk -F'"' '/^\[package\]/{p=1;next} /^\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
+          VERSION=$(awk -F'"' '/^\\[package\\]/{p=1;next} /^\\[/{p=0} p && /^version *=/{print $2; exit}' Cargo.toml)
           if [ -z "$VERSION" ]; then
             echo "::error::无法从 tools/xime-plugin/Cargo.toml 读取 xipm 版本号"
             exit 1
@@ -227,9 +248,6 @@ jobs:
           path: xipm-*
           if-no-files-found: error
 
-  # 将各平台 xipm 二进制追加到 Release（等 APK job 创建完 Release）。
-  # 单个平台构建失败不阻塞发布：publish 条件只要求 APK job 成功，
-  # 已成功的平台照常上架（失败平台在下一次 tag 补齐）。
   publish-xipm:
     runs-on: ubuntu-latest
     needs: [build, build-xipm]
